@@ -1,20 +1,11 @@
 import { useEffect, useState } from "react";
 import * as XLSX from "xlsx";
-import { collection, addDoc, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "./firebase";
-import {
-  container,
-  card,
-  input,
-  button,
-  grid3,
-  gridMatches,
-  matchCard,
-  scoreInput,
-  scoreContainer
-} from "./styles";
+import { LayoutDashboard, CalendarDays, Users, Trophy, ClipboardList, ChartBar, BookOpen, Download, Sun, Moon, Menu, X, ChevronRight, MapPin, RefreshCw } from "lucide-react";
+import "flag-icons/css/flag-icons.min.css";
+import "./App.css";
 
-// ✅ PARTIDOS
 const matches = [
   { "id": 1, "group": "A", "date": "11 Jun 2026", "stadium": "Estadio Ciudad de México", "a": "México", "b": "Sudáfrica" },
   { "id": 2, "group": "A", "date": "11 Jun 2026", "stadium": "Estadio Guadalajara", "a": "Corea del Sur", "b": "República Checa" },
@@ -167,530 +158,67 @@ const results = {
   72: { a: 1, b: 3 },
 };
 
-function App() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [bet, setBet] = useState("");
-  const [predictions, setPredictions] = useState({});
-  const [participants, setParticipants] = useState([]);
-  const [groupFilter, setGroupFilter] = useState("A");
-  
-      const calculateGroupTable = (group) => {
-          const groupMatches = matches.filter((m) => m.group === group);
-
-          const teams = {};
-
-          groupMatches.forEach((m) => {
-            const r = results[m.id];
-            if (!r) return;
-
-            const { a, b } = r;
-
-            if (!teams[m.a]) teams[m.a] = { pts: 0, gf: 0, gc: 0 };
-            if (!teams[m.b]) teams[m.b] = { pts: 0, gf: 0, gc: 0 };
-
-            teams[m.a].gf += a;
-            teams[m.a].gc += b;
-
-            teams[m.b].gf += b;
-            teams[m.b].gc += a;
-
-            if (a > b) {
-              teams[m.a].pts += 3;
-            } else if (a < b) {
-              teams[m.b].pts += 3;
-            } else {
-              teams[m.a].pts += 1;
-              teams[m.b].pts += 1;
-            }
-          });
-
-          return Object.entries(teams)
-            .map(([team, data]) => ({
-              team,
-              pts: data.pts,
-              gf: data.gf,
-              gc: data.gc,
-              dg: data.gf - data.gc
-            }))
-            .sort((a, b) =>
-              b.pts - a.pts || b.dg - a.dg || b.gf - a.gf
-            );
-        };
-
-
-  const normalizeScore = (value) => {
-    if (value === "") return "";
-
-    const numericValue = Number(value);
-
-    if (!Number.isFinite(numericValue)) return "";
-
-    return Math.min(15, Math.max(0, Math.trunc(numericValue)));
-  };
-
-  // ✅ GUARDAR PREDICCIÓN 
-  const handleChange = (matchId, team, value) => {
-    const normalizedValue = normalizeScore(value);
-
-    setPredictions((prev) => ({
-      ...prev,
-      [matchId]: {
-        ...(prev[matchId] || {}),
-        [team]: normalizedValue
-      }
-    }));
-  };
-
-  // ✅ CALCULAR PUNTOS
-  const calculateScore = (pred) => {
-    let total = 0;
-    let exact = 0;
-    let winner = 0;
-
-    Object.keys(pred).forEach((id) => {
-      const p = pred[id];
-      const r = results[id];
-
-      if (!p || !r) return;
-
-      if (p.a === r.a && p.b === r.b) {
-        total += 3;
-        exact += 1;
-      } else if (
-        (p.a > p.b && r.a > r.b) ||
-        (p.a < p.b && r.a < r.b) ||
-        (p.a === p.b && r.a === r.b)
-      ) {
-        total += 1;
-        winner += 1;
-      }
-    });
-
-    return { total, exact, winner };
-  };
-
-  // ✅ GUARDAR
-  const handleSave = async () => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!name) return alert("Nombre requerido");
-    if (!emailRegex.test(email)) return alert("Correo inválido");
-
-    for (let m of matches) {
-      const p = predictions[m.id];
-      if (!p || p.a === "" || p.b === "") {
-        return alert("Completa todos los partidos");
-      }
-    }
-    const scoreData = calculateScore(predictions);
-
-    const deadline = new Date("2026-06-11T00:00:00");
-
-if (new Date() > deadline) {
-  alert("Ya no se permiten cambios después del inicio del torneo");
-  return;
+const groups = 'ABCDEFGHIJKL'.split('');
+const codes = { 'México':'mx','Sudáfrica':'za','Corea del Sur':'kr','República Checa':'cz','Canadá':'ca','Bosnia y Herzegovina':'ba','Estados Unidos':'us','Paraguay':'py','Catar':'qa','Suiza':'ch','Brasil':'br','Marruecos':'ma','Haití':'ht','Escocia':'gb-sct','Australia':'au','Turquía':'tr','Alemania':'de','Curazao':'cw','Países Bajos':'nl','Japón':'jp','Costa de Marfil':'ci','Ecuador':'ec','Suecia':'se','Túnez':'tn','España':'es','Cabo Verde':'cv','Bélgica':'be','Egipto':'eg','Arabia Saudita':'sa','Uruguay':'uy','RI de Irán':'ir','Nueva Zelanda':'nz','Francia':'fr','Senegal':'sn','Irak':'iq','Noruega':'no','Argentina':'ar','Argelia':'dz','Austria':'at','Jordania':'jo','Portugal':'pt','RD Congo':'cd','Inglaterra':'gb-eng','Croacia':'hr','Ghana':'gh','Panamá':'pa','Uzbekistán':'uz','Colombia':'co' };
+const nav = [['Inicio',LayoutDashboard],['Resultados',CalendarDays],['Grupos',Users],['Ranking',Trophy],['Mi pronóstico',ClipboardList],['Estadísticas',ChartBar],['Reglamento',BookOpen]];
+const initials = name => String(name || 'Participante').trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase();
+function points(p,r){
+  if (!p || !r || !Number.isInteger(p.a) || !Number.isInteger(p.b)) return 0;
+  if(p.a===r.a && p.b===r.b) return 3;
+  return Math.sign(p.a-p.b)===Math.sign(r.a-r.b)?1:0;
 }
-
-    const snapshot = await getDocs(collection(db, "predictions"));
-    const exists = snapshot.docs.some(
-      (d) => d.data().email === email
-    );
-
-    if (exists) return alert("Correo ya registrado");
-
-    await addDoc(collection(db, "predictions"), {
-            name,
-            email,
-            /* bet: Number(bet), */
-            predictions, 
-            score: scoreData.total,
-            exact: scoreData.exact,
-            winner: scoreData.winner
-          });
-
-
-    alert("✅ Guardado!");
-
-    setName("");
-    setEmail("");
-    /* setBet(""); */
-    setPredictions({});
-
-    loadParticipants();
-  };
-
-  // Descargar mi pronóstico (según el correo actual)
-  const downloadMyPredictionExcel = () => {
-    if (!email) return alert("Ingresa tu correo para descargar tu pronóstico");
-
-    const participant = participants.find((p) => p.email === email);
-    if (!participant) return alert("No se encontró el pronóstico para este correo");
-
-    const preds = participant.predictions || {};
-    const data = Object.keys(preds).map((id) => {
-      const m = matches.find((mm) => Number(mm.id) === Number(id));
-      const p = preds[id] || {};
-        const official = results[Number(id)];
-      return {
-          Id: id,
-        Partido: m ? `${m.a} vs ${m.b}` : `Partido ${id}`,
-        EquipoA: m?.a || "Equipo A",
-        EquipoB: m?.b || "Equipo B",
-        PredA: p.a ?? "",
-        PredB: p.b ?? "",
-          ResultadoA: official?.a ?? "",
-          ResultadoB: official?.b ?? "",
-      };
-    });
-
-    if (data.length === 0) return alert("No hay pronósticos para descargar");
-
-    const worksheet = XLSX.utils.json_to_sheet(data);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "MiPronostico");
-    XLSX.writeFile(workbook, `pronostico_${participant.name || 'usuario'}.xlsx`);
-  };
-
-  // ✅ CARGAR RANKING
-  const loadParticipants = async () => {
-    const data = await getDocs(collection(db, "predictions"));
-    setParticipants(data.docs.map((doc) => doc.data()));
-  };
-
-  useEffect(() => {
-    const data = {
-      name,
-      email,
-      /* bet, */
-      predictions
-    };
-
-    localStorage.setItem(
-      "quiniela_mundial_2026",
-      JSON.stringify(data)
-    );
-  }, [name, email, bet, predictions]);
-
-  useEffect(() => {
-    const savedData = localStorage.getItem("quiniela_mundial_2026");
-
-    if (savedData) {
-      const data = JSON.parse(savedData);
-
-      setName(data.name || "");
-      setEmail(data.email || "");
-      /* setBet(data.bet || ""); */
-      setPredictions(data.predictions || {});
-    }
-  }, []);
-  useEffect(() => {
-    loadParticipants();
-  }, []);
-
-  // ✅ FILTRO POR GRUPO
-  const filteredMatches = matches.filter(
-    (m) => m.group === groupFilter
-  );
-
-  return (
-    <div style={container}>
-      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "0 15px" }}>
-
-        <h1 style={{
-          textAlign: "center",
-          marginBottom: "25px",
-          color: "#06080a",        
-          fontSize: "30px",
-          fontWeight: "bold",
-          letterSpacing: "0.5px"
-        }}>
-          🏆 Chicken Mundial 2026
-        </h1>
-
-        {/* FORM */}
-        <div style={card}>
-          {/* REGLAS */}
-        <div style={{
-            background: "#fff",
-            padding: "20px",
-            borderRadius: "12px",
-            marginBottom: "20px",
-            textAlign: "left",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.08)"
-            }}>
-          <h3 style={{ marginBottom: "10px" }}>📋 Reglas</h3>
-
-          <p><strong>1. Participantes Inscritos:</strong> El período de inscripción ha finalizado y los participantes registrados serán los únicos habilitados para competir durante la fase de grupos.</p>
-
-          <p><strong>2. Pronósticos:</strong> Cada participante registró previamente el marcador pronosticado para todos los partidos de la fase de grupos.</p>
-
-          <p><strong>3. Sistema de Puntuación:</strong></p>
-          <ul style={{ marginLeft: "20px" }}>
-          <li>Resultado exacto: <strong>3 puntos</strong></li>
-          <li>Acierta ganador/empate: <strong>1 punto</strong></li>
-          <li>Incorrecto: <strong>0 puntos</strong></li>
-          </ul>
-
-          <p><strong>4. Apuesta Oficial:</strong> Luego de consolidar las propuestas de los participantes, se definió una apuesta oficial de $50.000 por participante.</p>
-          <p><strong>5. Recaudo de la Apuesta:</strong> Se encuentra en discusión la modalidad de recaudo. Las opciones propuestas son:
-                    • Realizar la consignación de la apuesta antes del inicio de la competencia.
-                    • Realizar el pago una vez finalizada la fase de grupos, efectuando la transferencia directamente a los ganadores.</p>
-          <p><strong>6. Premiación:</strong> La distribución de premios se realizará con base en la clasificación final obtenida al cierre de la fase de grupos, según las condiciones que se acuerden entre los participantes.</p>
-          <p><strong>7. Continuidad del Juego:</strong> Finalizada la fase de grupos, se evaluará la continuidad de la Chicken Mundialista para las fases eliminatorias, manteniendo la misma dinámica de participación y puntuación.</p>
-        </div>
-          <h3 style={{ marginBottom: "15px" }}>
-            Información del participante
-          </h3>
-          <div style={grid3}>
-            {/* <input style={input} placeholder="Nombre" value={name} onChange={e => setName(e.target.value)} /> */}
-            <input style={input} placeholder="Correo" value={email} onChange={e => setEmail(e.target.value)} />
-            {/* <input style={input} placeholder="Apuesta propuesta" value={bet} onChange={e => setBet(e.target.value)} /> */}
-          </div>
-                      <button
-              onClick={downloadMyPredictionExcel}
-              style={{
-                padding: "10px 16px",
-                borderRadius: "8px",
-                background: "#2563eb",
-                color: "#fff",
-                border: "none",
-                cursor: "pointer",
-                fontWeight: "bold",
-                marginTop: "10px"
-              }}
-            >
-              📥 Descargar mi pronóstico
-            </button>
-        </div>
-
-        {/* PRONÓSTICOS */}
-        <div style={card}>
-          <h3>Resultados Oficiales</h3>
-
-          {/* ✅ TABS */}
-          
-         <div style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))",
-          gap: "8px",
-          marginBottom: "20px",
-          borderBottom: "2px solid #e5e7eb",
-          overflowX: "auto",
-          width: "100%"
-        }}>
-           
-          {["A","B","C","D","E","F","G","H","I","J","K","L"].map((g) => (
-          <button
-            key={g}
-            onClick={() => setGroupFilter(g)}
-            style={{
-              padding: "10px",
-              borderRadius: "8px",
-              border: "1px solid #ddd",
-              background: groupFilter === g ? "#2563eb" : "#f9fafb",
-              color: groupFilter === g ? "#fff" : "#111",
-              cursor: "pointer",
-              fontWeight: "600",
-              width: "100%",   
-              fontSize: "13px"
-            }}
-          >
-            Grupo {g}
-          </button>
-
-          ))}
-
-          </div> 
-          
-          {/* MATCHES */}
-          <div style={gridMatches}>
-          {filteredMatches.map((m) => (
-            <div key={m.id} style={matchCard}>
-
-              <div style={{ fontSize: "12px", color: "#6b7280" }}>
-                Grupo {m.group} · {m.date}
-              </div>
-
-              <strong style={{ margin: "6px 0" }}>
-                {m.a} vs {m.b}
-              </strong>
-
-              <div style={{ fontSize: "12px", color: "#9ca3af" }}>
-                {m.stadium}
-              </div>
-
-                <div style={scoreContainer}>
-                <div style={{
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  gap: "10px"
-                }}>
-                  <span style={{
-                    background: "#1c263b",
-                    color: "#fff",
-                    padding: "8px 14px",
-                    borderRadius: "8px",
-                    fontWeight: "bold",
-                    fontSize: "18px",
-                    minWidth: "40px",
-                    textAlign: "center"
-                  }}>
-                    {results[String(m.id)]?.a ?? "-"}
-                  </span>
-
-                  <span style={{ fontWeight: "bold", fontSize: "18px" }}>
-                    -
-                  </span>
-
-                  <span style={{
-                    background: "#1c263b",
-                    color: "#fff",
-                    padding: "8px 14px",
-                    borderRadius: "8px",
-                    fontWeight: "bold",
-                    fontSize: "18px",
-                    minWidth: "40px",
-                    textAlign: "center"
-                  }}>
-                    {results[String(m.id)]?.b ?? "-"}
-                  </span>
-                </div>
-              </div>
-
-            </div>
-
-            
-          ))}
-
-          <div style={card}>
-             
-            <h3 style={{ textAlign: "center", marginTop: "20px" }}>
-              📊 Tabla de posiciones - Grupo {groupFilter}
-            </h3>
-
-            <div style={{ display: "flex", justifyContent: "center", marginTop: "10px" }}>
-              <table style={{
-                width: "100%",
-                maxWidth: "600px",
-                textAlign: "center",
-                borderCollapse: "collapse",
-                marginTop: "10px"
-              }}>
-                <thead style={{ background: "#f3f4f6" }}>
-                  <tr>
-                    <th style={{ padding: "10px" }}>Equipo</th>
-                    <th style={{ padding: "10px" }}>PTS</th>
-                    <th style={{ padding: "10px" }}>GF</th>
-                    <th style={{ padding: "10px" }}>GC</th>
-                    <th style={{ padding: "10px" }}>DG</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {calculateGroupTable(groupFilter).map((t, i) => (
-                    <tr
-                      key={i}
-                      style={{
-                        background: i < 2 ? "#dcfce7" : "transparent",
-                        borderBottom: "1px solid #e5e7eb"
-                      }}
-                    >
-                      <td style={{ padding: "10px", fontWeight: "bold" }}>{t.team}</td>
-                      <td style={{ padding: "10px" }}>{t.pts}</td>
-                      <td style={{ padding: "10px" }}>{t.gf}</td>
-                      <td style={{ padding: "10px" }}>{t.gc}</td>
-                      <td style={{ padding: "10px" }}>
-                        {t.dg > 0 ? `+${t.dg}` : t.dg}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-        </div> 
-
-
-          <br />
-
-          {/* <div style={{ textAlign: "center" }}>
-            <button style={button} onClick={handleSave}>
-              Guardar Pronóstico
-            </button>
-          </div>  */}
-        </div>
-
-
-        {/* RANKING */}
-        <div style={card}>
-          <h3>🏆 Ranking</h3>
-
-          <div style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginBottom: "10px"
-          }}>
-          </div>
-
-          <div style={{
-            display: "flex",
-            justifyContent: "flex-end",
-            marginBottom: "10px"
-          }}>
-          </div>
-          <table style={{ width: "100%" }}>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Participante</th>
-                <th>Total</th>
-                <th>Exactos</th>
-                <th>Ganador</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...participants]
-                  .map((p) => {
-                    const scoreData = calculateScore(p.predictions);
-
-                    return {
-                      ...p,
-                      score: scoreData.total,
-                      exact: scoreData.exact,
-                      winner: scoreData.winner
-                    };
-                  })
-                  .sort((a, b) => b.score - a.score)
-                  .map((p, i) => (
-                  <tr key={i}>
-                    <td>
-                      {i === 0 && "🥇"}
-                      {i === 1 && "🥈"}
-                      {i === 2 && "🥉"}
-                      {i > 2 && i + 1}
-                    </td>
-                    <td>{p.name}</td>
-{/*                     <td>
-                      {new Intl.NumberFormat('es-CO', {
-                       style: 'currency',
-                       currency: 'COP',
-                       minimumFractionDigits: 0,
-                       maximumFractionDigits: 0,
-                      }).format(p.bet)}
-                    </td> */}
-                    <td>{p.score}</td>
-                    <td>{p.exact}</td>
-                    <td>{p.winner}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      </div>            
-      </div>
-    </div>
-  );
+function calculateScore(pred={}){
+  let total=0, exact=0, winner=0;
+  for(const m of matches){const n=points(pred?.[m.id],results[m.id]); total+=n; if(n===3)exact++; if(n===1)winner++;}
+  return {total,exact,winner};
 }
-
+function standings(group){
+  const teams={};
+  for(const m of matches.filter(m=>m.group===group)){
+    for(const t of [m.a,m.b]) teams[t]??={team:t,pj:0,pg:0,pe:0,pp:0,pts:0,gf:0,gc:0};
+    const r=results[m.id]; if(!r)continue;
+    const a=teams[m.a], b=teams[m.b]; a.pj++;b.pj++;a.gf+=r.a;a.gc+=r.b;b.gf+=r.b;b.gc+=r.a;
+    if(r.a>r.b){a.pg++;a.pts+=3;b.pp++;}else if(r.a<r.b){b.pg++;b.pts+=3;a.pp++;}else{a.pe++;b.pe++;a.pts++;b.pts++;}
+  }
+  return Object.values(teams).map(t=>({...t,dg:t.gf-t.gc})).sort((a,b)=>b.pts-a.pts||b.dg-a.dg||b.gf-a.gf);
+}
+function Flag({team,large=false}){return <span aria-hidden="true" className={`fi fi-${codes[team] || 'xx'} ${large?'team-flag':''}`} />;}
+function Panel({title,icon:Icon,action,children}){return <section className="panel"><div className="panel-header"><h2 className="panel-title">{Icon&&<Icon/>}{title}</h2>{action}</div>{children}</section>;}
+function GroupTabs({group,setGroup}){return <div className="group-tabs" aria-label="Grupos">{groups.map(g=><button key={g} className={`group-tab ${g===group?'active':''}`} aria-pressed={g===group} onClick={()=>setGroup(g)}>{g}</button>)}</div>;}
+function MatchCard({m}){const r=results[m.id];return <article className="match-card"><div className="match-header"><span className="match-date">{m.date} · Grupo {m.group}</span><span className="match-status"><span className="status-dot"/>{r?'Finalizado':'Pendiente'}</span></div><div className="match-teams"><div className="match-team"><Flag team={m.a} large/><span className="team-name">{m.a}</span></div><div className="match-score"><span className="score-number">{r?.a??'–'}</span><span className="score-separator">–</span><span className="score-number">{r?.b??'–'}</span></div><div className="match-team"><Flag team={m.b} large/><span className="team-name">{m.b}</span></div></div><div className="match-stadium"><MapPin/>{m.stadium}</div></article>;}
+function Standings({group}){return <><div className="table-wrapper"><table className="standings-table"><thead><tr>{['#','Equipo','PJ','PG','PE','PP','GF','GC','DG','PTS'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{standings(group).map((t,i)=><tr key={t.team} className={i<2?'qualified':''}><td>{i+1}</td><td><span className="standings-team"><Flag team={t.team}/>{t.team}</span></td>{['pj','pg','pe','pp','gf','gc','dg','pts'].map(k=><td className="numeric-cell" key={k}>{t[k]}</td>)}</tr>)}</tbody></table></div><p className="form-help">Orden por puntos, diferencia de gol y goles a favor. No incluye todos los desempates oficiales ni mejores terceros.</p></>;}
+function Ranking({rows,limit}){return <div className="table-wrapper"><table className="ranking-table"><thead><tr>{['#','Participante','PTS','Exactos','Aciertos de signo'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows.slice(0,limit??rows.length).map(p=><tr key={p.id}><td className="ranking-position">{p.rank}</td><td><div className="ranking-participant"><span className="ranking-avatar">{initials(p.name)}</span><span className="participant-name">{p.name}</span></div></td><td className="points-value">{p.total}</td><td className="numeric-cell">{p.exact}</td><td className="numeric-cell">{p.winner}</td></tr>)}</tbody></table>{!rows.length&&<p className="empty-state">Sin participantes disponibles.</p>}</div>;}
+function Podium({rows}){return <div className="podium">{[1,0,2].map((idx)=>{const p=rows[idx];return p?<div key={p.id} className={`podium-item ${['first','second','third'][p.rank-1]||'third'}`}><div className="podium-avatar">{initials(p.name)}</div><div className="podium-name">{p.name}</div><div className="podium-points">{p.total} pts</div><div className="podium-base">{p.rank}</div></div>:<div key={idx}/>;})}</div>;}
+const rules=[['Participantes inscritos','La inscripción ha finalizado. Solo los participantes registrados compiten en la fase de grupos.'],['Pronósticos','Cada participante registró previamente sus marcadores para todos los partidos de la fase de grupos.'],['Sistema de puntuación','Marcador exacto: 3 puntos. Ganador o empate sin marcador exacto: 1 punto. Incorrecto: 0 puntos.'],['Aporte oficial','$50.000 COP por participante, según el reglamento original.'],['Recaudo','La modalidad de recaudo está en discusión: consignación previa o transferencia a los ganadores al finalizar la fase de grupos.'],['Premiación','Según la clasificación final y las condiciones acordadas entre los participantes.'],['Continuidad','Al finalizar la fase de grupos se evaluará la continuidad en las fases eliminatorias.']];
+function App(){
+ const [page,setPage]=useState('Inicio'); const [group,setGroup]=useState('A'); const [open,setOpen]=useState(false);
+ const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('chicken-theme')||'auto';}catch{return 'auto';}});
+ const [participants,setParticipants]=useState([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');
+ const [email,setEmail]=useState('');const [selected,setSelected]=useState(null);const [message,setMessage]=useState('');
+ useEffect(()=>{const mq=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{document.documentElement.dataset.theme=theme==='auto'?(mq.matches?'dark':'light'):theme;};apply();mq.addEventListener('change',apply);try{localStorage.setItem('chicken-theme',theme);}catch{/* storage unavailable */}return()=>mq.removeEventListener('change',apply);},[theme]);
+ useEffect(()=>{let active=true;getDocs(collection(db,'predictions')).then(s=>{if(active)setParticipants(s.docs.map(d=>({...d.data(),id:d.id})));}).catch(()=>{if(active)setError('No fue posible cargar los participantes. Verifica la conexión y los permisos de Firebase.');}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
+ useEffect(()=>{if(!open)return;const close=e=>{if(e.key==='Escape')setOpen(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[open]);
+ const rows=participants.map(p=>({...p,...calculateScore(p.predictions)})).sort((a,b)=>b.total-a.total||String(a.name).localeCompare(String(b.name),'es')).map((p,i,arr)=>({...p,rank:arr.findIndex(x=>x.total===p.total)+1}));
+ const played=matches.filter(m=>results[m.id]).length;
+ const go=p=>{setPage(p);setOpen(false);window.scrollTo(0,0);};
+ const lookup=e=>{e.preventDefault();const p=rows.find(p=>String(p.email||'').trim().toLowerCase()===email.trim().toLowerCase());setSelected(p||null);setMessage(p?'':'No se encontró un pronóstico para ese correo.');};
+ const download=()=>{if(!selected)return;const data=matches.map(m=>({Id:m.id,Partido:`${m.a} vs ${m.b}`,EquipoA:m.a,EquipoB:m.b,PredA:selected.predictions?.[m.id]?.a??'',PredB:selected.predictions?.[m.id]?.b??'',ResultadoA:results[m.id]?.a??'',ResultadoB:results[m.id]?.b??'',Puntos:points(selected.predictions?.[m.id],results[m.id])}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),'MiPronostico');XLSX.writeFile(wb,`pronostico_${String(selected.name||'usuario').replace(/[^\p{L}\p{N}_-]/gu,'_')}.xlsx`);};
+ const groupTabs=<GroupTabs group={group} setGroup={setGroup}/>;
+ const matchList=expanded=><div className={`matches-grid ${expanded?'expanded':''}`}>{matches.filter(m=>m.group===group).map(m=><MatchCard key={m.id} m={m}/>)}</div>;
+ const link=(label,p)=><button className="btn-link" onClick={()=>go(p)}>{label} <ChevronRight size={13}/></button>;
+ const stats=[['Participantes',loading?'…':error?'—':rows.length,'Inscritos',Users,''],['Partidos disputados',`${played}/${matches.length}`,'Fase de grupos',CalendarDays,'green'],['Puntuación líder',rows.length?`${rows[0].total} pts`:'—',rows.filter(p=>p.rank===1).length>1?'Liderazgo compartido':rows[0]?.name||'Sin datos',Trophy,'gold'],['Grupos',groups.length,'48 selecciones',LayoutDashboard,'neutral']];
+ return <div className="app-shell">
+ <button className={`sidebar-overlay ${open?'open':''}`} aria-label="Cerrar menú" onClick={()=>setOpen(false)}/>
+ <aside id="main-sidebar" className={`sidebar ${open?'open':''}`}><div className="brand"><div className="brand-logo"><Trophy size={24}/></div><div><div className="brand-name">Chicken Mundial</div><div className="brand-subtitle">2026 · Pronósticos</div></div></div><div className="sidebar-label">Competición</div><nav className="sidebar-nav" aria-label="Principal">{nav.map(([label,Icon])=><button key={label} className={`nav-item ${page===label?'active':''}`} aria-current={page===label?'page':undefined} onClick={()=>go(label)}><Icon/>{label}</button>)}</nav><div className="sidebar-footer"><div className="sidebar-divider"/><label className="form-label" htmlFor="theme">Apariencia</label><select id="theme" className="form-input" value={theme} onChange={e=>setTheme(e.target.value)}><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select><div className="sidebar-copyright">Chicken Mundial 2026</div></div></aside>
+ <main className="main-content"><header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu-button" aria-label={open?'Cerrar menú':'Abrir menú'} aria-expanded={open} aria-controls="main-sidebar" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button><div className="breadcrumb"><span>Chicken Mundial</span><ChevronRight size={14}/><span className="breadcrumb-current">{page}</span></div></div><div className="topbar-right"><button className="icon-button" aria-label="Cambiar tema" onClick={()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')}>{theme==='dark'?<Sun/>:<Moon/>}</button><div className="avatar" title="Chicken Mundial">CM</div></div></header>
+ <div className="page-content">{loading&&<div className="loading-state" role="status"><span className="spinner"/>Cargando participantes…</div>}{error&&<div className="alert alert-error" role="alert">{error} <button className="btn btn-secondary" onClick={()=>window.location.reload()}><RefreshCw/> Reintentar</button></div>}
+ {page==='Inicio'&&<><section className="hero"><div className="hero-content"><div className="hero-eyebrow">Copa Mundial 2026 · Fase de grupos</div><h1 className="hero-title">Chicken Mundial 2026</h1><p className="hero-description">El torneo de pronósticos entre amigos.</p><div className="host-flags"><Flag team="México"/><Flag team="Estados Unidos"/><Flag team="Canadá"/></div></div><div className="hero-art"><Trophy/></div></section><div className="stats-grid">{stats.map(([label,value,caption,Icon,color])=><article className="stat-card" key={label}><div className="stat-top"><span className="stat-label">{label}</span><span className={`stat-icon ${color}`}><Icon/></span></div><div className="stat-value">{value}</div><div className="stat-caption">{caption}</div>{label==='Partidos disputados'&&<div className="progress-track"><div className="progress-fill" style={{width:`${played/matches.length*100}%`}}/></div>}</article>)}</div><div className="dashboard-grid"><div className="dashboard-column"><Panel title="Clasificación general" icon={Trophy} action={link('Ver ranking','Ranking')}><Podium rows={rows}/><Ranking rows={rows} limit={5}/></Panel></div><div className="dashboard-column"><Panel title="Tabla de posiciones" icon={Users}>{groupTabs}<Standings group={group}/></Panel><Panel title="Resultados oficiales" icon={CalendarDays} action={link('Ver todos','Resultados')}>{matchList(false)}</Panel></div></div><div className="quick-actions">{[['Mi pronóstico','Consulta tus resultados',ClipboardList,'Mi pronóstico'],['Estadísticas','Rendimiento general',ChartBar,'Estadísticas'],['Reglamento','Reglas del torneo',BookOpen,'Reglamento'],['Descargar Excel','Consulta y exporta',Download,'Mi pronóstico']].map(([label,desc,Icon,p])=><button className="quick-action" key={label} onClick={()=>go(p)}><span className="quick-action-icon"><Icon/></span><span className="quick-action-content"><span className="quick-action-title">{label}</span><span className="quick-action-description" style={{display:'block'}}>{desc}</span></span><ChevronRight className="quick-action-arrow"/></button>)}</div></>}
+ {page==='Resultados'&&<Panel title="Resultados oficiales" icon={CalendarDays}>{groupTabs}{matchList(true)}</Panel>}
+ {page==='Grupos'&&<Panel title={`Tabla de posiciones · Grupo ${group}`} icon={Users}>{groupTabs}<Standings group={group}/></Panel>}
+ {page==='Ranking'&&<Panel title="Clasificación general" icon={Trophy}><Podium rows={rows}/><Ranking rows={rows}/><p className="form-help">Los participantes con igual puntuación comparten posición. No se aplica un desempate de premiación.</p></Panel>}
+ {page==='Mi pronóstico'&&<Panel title="Mi pronóstico" icon={ClipboardList}><div className="alert alert-info">Inscripciones cerradas. Consulta los pronósticos registrados. El acceso por correo no verifica la identidad del participante.</div><form onSubmit={lookup}><div className="form-group"><label className="form-label" htmlFor="email">Correo registrado</label><input id="email" className="form-input" type="email" required value={email} onChange={e=>{setEmail(e.target.value);setSelected(null);setMessage('');}}/></div><div className="form-actions"><button className="btn btn-primary" disabled={loading||!!error}>Consultar</button></div></form>{message&&<p className="alert alert-error" role="status">{message}</p>}{selected&&<div className="page-section" style={{marginTop:24}}><h2>{selected.name} · {selected.total} pts</h2><div className="form-actions"><button className="btn btn-secondary" onClick={download}><Download/> Descargar Excel</button></div><div className="table-wrapper"><table className="data-table"><thead><tr>{['Partido','Pronóstico','Resultado','Puntos'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{matches.map(m=>{const p=selected.predictions?.[m.id],r=results[m.id],n=points(p,r);return <tr key={m.id}><td>{m.a} – {m.b}</td><td>{p?.a??'–'} : {p?.b??'–'}</td><td>{r?.a??'–'} : {r?.b??'–'}</td><td><span className={`badge ${n===3?'badge-exact':n===1?'badge-winner':'badge-incorrect'}`}>{n}</span></td></tr>;})}</tbody></table></div></div>}</Panel>}
+ {page==='Estadísticas'&&<Panel title="Rendimiento de participantes" icon={ChartBar}><div className="chart-bars">{rows.map(p=><div className="chart-row" key={p.id}><span className="chart-label">{p.name}</span><div className="chart-track"><div className="chart-fill" style={{width:`${p.total/(matches.length*3)*100}%`}}/></div><span className="chart-value">{p.total}</span></div>)}</div><p className="form-help">Puntuación sobre un máximo de {matches.length*3} puntos.</p></Panel>}
+ {page==='Reglamento'&&<Panel title="Reglamento" icon={BookOpen}><div className="rules-list">{rules.map(([title,body],i)=><details className="accordion" key={title}><summary>{i+1}. {title}<ChevronRight size={16}/></summary><div className="accordion-content">{body}</div></details>)}</div></Panel>}
+ <footer className="app-footer"><span>Chicken Mundial 2026</span><span>Fase de grupos · Pronósticos entre amigos</span></footer></div></main></div>;
+}
 export default App;
